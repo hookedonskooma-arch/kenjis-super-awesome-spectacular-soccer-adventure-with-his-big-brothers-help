@@ -4,7 +4,7 @@ Play as Kenji Grau #10 while Chris Grau #9 coaches your first session.
 
 Powered by ChibiTek.
 
-Import **project.godot** in Godot 4.4 or newer, press F5, and select **Start Training**.
+On 64-bit Windows, grab **Grau-Academy-Windows-x86_64.exe** from [GitHub Releases](https://github.com/hookedonskooma-arch/kenjis-super-awesome-spectacular-soccer-adventure-with-his-big-brothers-help/releases) and run it directly. For development, import **project.godot** in Godot 4.4 or newer, press F5, and select **Start Training**.
 
 | Key | Action |
 | --- | --- |

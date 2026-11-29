@@ -1,5 +1,6 @@
 extends Node3D
 
+const Textures = preload("res://textures.gd")
 const HALF := 52.5
 const WIDTH := 34.0
 const GOAL := 3.66
@@ -50,7 +51,7 @@ func build() -> void:
 	world.environment = Environment.new()
 	world.environment.background_mode = Environment.BG_COLOR
 	world.environment.background_color = Color("#526181")
-	var sky_map := load_surface("Dusk-Sky.hdr")
+	var sky_map := Textures.load_asset("Dusk-Sky.hdr")
 	if sky_map:
 		var panorama := PanoramaSkyMaterial.new()
 		panorama.panorama = sky_map
@@ -119,20 +120,12 @@ func build() -> void:
 	sign.modulate = Color("#fff0c8")
 	sign.outline_size = 7
 
-func load_surface(filename: String) -> ImageTexture:
-	var image := Image.load_from_file(ProjectSettings.globalize_path("res://assets/"+filename))
-	if image == null or image.is_empty():
-		return null
-	if not image.has_mipmaps():
-		image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
-
 func build_pitch_surface() -> void:
 	var turf := ShaderMaterial.new()
 	turf.shader = preload("res://turf.gdshader")
-	turf.set_shader_parameter("turf_color",load_surface("Turf-Albedo.jpg"))
-	turf.set_shader_parameter("turf_normal",load_surface("Turf-Normal.jpg"))
-	turf.set_shader_parameter("turf_roughness",load_surface("Turf-Roughness.jpg"))
+	turf.set_shader_parameter("turf_color",Textures.load_asset("Turf-Albedo.jpg"))
+	turf.set_shader_parameter("turf_normal",Textures.load_asset("Turf-Normal.jpg"))
+	turf.set_shader_parameter("turf_roughness",Textures.load_asset("Turf-Roughness.jpg"))
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(2*HALF,2*WIDTH)
 	plane.material = turf
@@ -143,9 +136,9 @@ func build_pitch_surface() -> void:
 
 func build_end_terraces() -> void:
 	var concrete := material(Color("#8a8999"))
-	concrete.albedo_texture = load_surface("Stadium-Concrete.jpg")
+	concrete.albedo_texture = Textures.load_asset("Stadium-Concrete.jpg")
 	concrete.normal_enabled = true
-	concrete.normal_texture = load_surface("Stadium-Concrete-Normal.jpg")
+	concrete.normal_texture = Textures.load_asset("Stadium-Concrete-Normal.jpg")
 	concrete.normal_scale = .65
 	concrete.uv1_triplanar = true
 	concrete.uv1_world_triplanar = true
@@ -186,7 +179,7 @@ func build_seats() -> void:
 		add_child(stand)
 
 func build_runoff() -> void:
-	var dirt := load_surface("Stadium-Runoff.jpg")
+	var dirt := Textures.load_asset("Stadium-Runoff.jpg")
 	if dirt == null:
 		return
 	for side in [-1.0,1.0]:

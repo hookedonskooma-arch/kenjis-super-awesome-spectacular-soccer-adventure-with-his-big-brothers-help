@@ -1,5 +1,6 @@
 extends Control
 
+const Textures = preload("res://textures.gd")
 const ROUTE := "https://minas-world-rust.vercel.app/api/feedback"
 const GAME_LABEL := "[Grau Academy] "
 const CATEGORIES := ["idea","bug","favorite","idea"]
@@ -29,10 +30,7 @@ var note_signature := ""
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var icon_image := Image.load_from_file(ProjectSettings.globalize_path("res://assets/Gnomo.png"))
-	var portrait: ImageTexture
-	if icon_image and not icon_image.is_empty():
-		portrait = ImageTexture.create_from_image(icon_image)
+	var portrait := Textures.load_asset("Gnomo.png")
 	launcher = Button.new()
 	launcher.text = "Gnomo  ·  F8"
 	launcher.icon = portrait

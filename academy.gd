@@ -2,6 +2,7 @@ extends Node3D
 
 const Arena = preload("res://arena.gd")
 const Character = preload("res://character.gd")
+const Textures = preload("res://textures.gd")
 const GnomoFeedback = preload("res://gnomo_feedback.gd")
 const GOLD := Color("#ffc960")
 const CREAM := Color("#fff1d7")
@@ -213,9 +214,7 @@ func build_ui() -> void:
 	portrait.custom_minimum_size = Vector2(67,65)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var portrait_path := ProjectSettings.globalize_path("res://assets/Coach-Portrait.png")
-	if FileAccess.file_exists(portrait_path):
-		portrait.texture = ImageTexture.create_from_image(Image.load_from_file(portrait_path))
+	portrait.texture = Textures.load_asset("Coach-Portrait.png")
 	row.add_child(portrait)
 	var sidebar := VBoxContainer.new()
 	row.add_child(sidebar)
@@ -249,10 +248,10 @@ func build_ui() -> void:
 	credit.add_theme_constant_override("separation",12)
 	stack.add_child(credit)
 	credit.add_child(label("Powered by ChibiTek",16,GOLD))
-	var brand_image := Image.load_from_file(ProjectSettings.globalize_path("res://assets/ChibiTek.jpg"))
-	if brand_image and not brand_image.is_empty():
+	var brand_image := Textures.load_asset("ChibiTek.jpg")
+	if brand_image:
 		var logo := TextureRect.new()
-		logo.texture = ImageTexture.create_from_image(brand_image)
+		logo.texture = brand_image
 		logo.custom_minimum_size = Vector2(126,43)
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

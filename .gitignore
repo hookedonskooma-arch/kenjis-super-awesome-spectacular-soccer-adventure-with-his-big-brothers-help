@@ -4,3 +4,5 @@ engine/
 .env.*
 *.zip
 *.exe
+/assets/Chris-Grau-09_0.jpg*
+/assets/Kenji-Grau-10_0.jpg*

@@ -1,11 +1,12 @@
 extends Node3D
 
+const Textures = preload("res://textures.gd")
 const FINGERS := ["Thumb","Index","Middle","Ring","Little"]
 # Each line runs from the knuckle to the tip, in the mesh's normalized front plane.
 const KENJI_HAND := [[.215,.532,.264,.523],[.233,.499,.271,.478],[.222,.488,.257,.458],[.211,.484,.235,.452],[.201,.488,.208,.457]]
 const CHRIS_HAND := [[.249,.541,.303,.532],[.273,.503,.315,.483],[.263,.493,.301,.460],[.249,.487,.276,.452],[.239,.486,.247,.455]]
 
-static var cloth_detail: ImageTexture
+static var cloth_detail: Texture2D
 var skeleton: Skeleton3D
 var animation_time := 0.0
 var rest := PackedVector3Array()
@@ -120,10 +121,7 @@ func build_rig(asset: String,height: float,bastard_kit: bool,black_gloves: bool)
 				kit.shader = preload("res://bastard_kit.gdshader")
 				kit.set_shader_parameter("original_kit",skin_material.albedo_texture)
 				if cloth_detail == null:
-					var weave := Image.load_from_file(ProjectSettings.globalize_path("res://assets/Kit-Weave.jpg"))
-					if weave != null and not weave.is_empty():
-						weave.generate_mipmaps()
-						cloth_detail = ImageTexture.create_from_image(weave)
+					cloth_detail = Textures.load_asset("Kit-Weave.jpg")
 				kit.set_shader_parameter("cloth_height",cloth_detail)
 				kit.set_shader_parameter("coach_gloves",black_gloves)
 				mesh.surface_set_material(surface,kit)
