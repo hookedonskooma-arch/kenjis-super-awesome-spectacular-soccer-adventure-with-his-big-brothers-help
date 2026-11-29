@@ -22,6 +22,38 @@
     progress { width: min(12rem, 70vw); margin: 0 auto; accent-color: #ffc960; }
     #rotate { z-index: 1; }
     #rotate h1 { color: #ffc960; }
+    #gnomo-feedback {
+      position: fixed;
+      inset: calc(var(--feedback-top, 0px) + var(--feedback-height, 100dvh) / 2) 0 auto;
+      transform: translateY(-50%);
+      width: min(30rem, calc(100% - 20px));
+      max-height: calc(var(--feedback-height, 100dvh) - 16px);
+      margin: 0 auto;
+      padding: 16px;
+      overflow: auto;
+      overscroll-behavior: contain;
+      color: #fff1d7;
+      background: #201a31;
+      border: 1px solid #ffc960;
+      border-radius: 14px;
+    }
+    #gnomo-feedback::backdrop { background: #100e1bc2; }
+    #gnomo-feedback header { display: flex; gap: 12px; justify-content: space-between; align-items: center; }
+    #gnomo-feedback h2 { color: #ffc960; font-size: 1.25rem; margin: 0; }
+    #gnomo-feedback form { display: grid; gap: 8px; }
+    #gnomo-feedback button, #gnomo-feedback input, #gnomo-feedback select, #gnomo-feedback textarea {
+      min-height: 44px;
+      padding: 8px 10px;
+      border: 1px solid #817392;
+      border-radius: 8px;
+      background: #18172b;
+      color: inherit;
+      font: inherit;
+    }
+    #gnomo-feedback textarea { resize: vertical; }
+    #gnomo-feedback #feedback-send { background: #ffc960; color: #18172b; font-weight: 700; }
+    #gnomo-feedback #feedback-send:disabled { opacity: .55; }
+    #feedback-status { color: #ffc960; }
     @media (orientation: portrait) {
       .touch #rotate { display: grid; }
       .touch #canvas { visibility: hidden; }
@@ -41,6 +73,106 @@
     <h1>Turn your device sideways</h1>
     <p>Play First Touch in landscape.</p>
   </section>
+  <dialog id="gnomo-feedback" aria-labelledby="feedback-title">
+    <header>
+      <h2 id="feedback-title">Send feedback to Gnomo</h2>
+      <button id="feedback-close" type="button" autofocus>Close</button>
+    </header>
+    <form id="feedback-form">
+      <label for="feedback-topic">What’s it about?</label>
+      <select id="feedback-topic">
+        <option value="idea">An idea</option>
+        <option value="bug">A problem</option>
+        <option value="favorite">Something I liked</option>
+      </select>
+      <label for="feedback-note">Your note</label>
+      <textarea id="feedback-note" rows="3" maxlength="585" required placeholder="Tell me about the game."></textarea>
+      <label for="feedback-code">Family code</label>
+      <input id="feedback-code" type="password" required maxlength="180" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button id="feedback-send" type="submit">Send to my grown-up</button>
+      <p id="feedback-status" role="status"></p>
+    </form>
+  </dialog>
+  <script>
+    (() => {
+      const dialog = document.getElementById('gnomo-feedback');
+      const form = document.getElementById('feedback-form');
+      const topic = document.getElementById('feedback-topic');
+      const note = document.getElementById('feedback-note');
+      const code = document.getElementById('feedback-code');
+      const send = document.getElementById('feedback-send');
+      const status = document.getElementById('feedback-status');
+      const viewport = window.visualViewport;
+      let pendingId;
+
+      function fitDialog() {
+        if (viewport && dialog.open) {
+          dialog.style.setProperty('--feedback-top', viewport.offsetTop + 'px');
+          dialog.style.setProperty('--feedback-height', viewport.height + 'px');
+        }
+      }
+
+      window.openGnomoFeedback = () => {
+        if (dialog.open) return;
+        dialog.showModal();
+        fitDialog();
+      };
+      viewport?.addEventListener('resize', fitDialog);
+      viewport?.addEventListener('scroll', fitDialog);
+      document.getElementById('feedback-close').onclick = () => dialog.close();
+      dialog.addEventListener('close', () => { code.value = ''; });
+      dialog.addEventListener('keydown', event => event.stopPropagation());
+      note.addEventListener('input', clearPending);
+      topic.addEventListener('change', clearPending);
+
+      function clearPending() {
+        pendingId = undefined;
+        status.textContent = '';
+      }
+
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const message = note.value.trim();
+        const familyCode = code.value.trim();
+        if (!message || !familyCode) {
+          status.textContent = 'Write a note and enter your family code.';
+          return;
+        }
+        if (send.disabled) return;
+        pendingId ??= crypto.randomUUID();
+        const controls = [...form.elements];
+        controls.forEach(control => { control.disabled = true; });
+        status.textContent = 'Sending your note…';
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 12000);
+        try {
+          const response = await fetch('https://minas-world-rust.vercel.app/api/feedback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + familyCode },
+            body: JSON.stringify({ id: pendingId, category: topic.value, message: '[Grau Academy] ' + message }),
+            credentials: 'omit',
+            redirect: 'error',
+            signal: controller.signal,
+          });
+          if (response.status === 401) {
+            status.textContent = 'That family code didn’t work. Try again.';
+          } else if (response.status === 201) {
+            note.value = '';
+            code.value = '';
+            pendingId = undefined;
+            status.textContent = 'Thanks! Your note is in your grown-up’s private inbox.';
+          } else {
+            throw new Error('Feedback request failed');
+          }
+        } catch {
+          status.textContent = 'Your note is still here. Try sending it again.';
+        } finally {
+          clearTimeout(timer);
+          controls.forEach(control => { control.disabled = false; });
+        }
+      });
+    })();
+  </script>
   <script src="$GODOT_URL"></script>
   <script>
     const config = $GODOT_CONFIG;

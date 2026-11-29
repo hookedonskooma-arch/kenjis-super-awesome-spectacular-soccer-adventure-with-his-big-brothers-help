@@ -34,8 +34,8 @@ The upper-body pass and shot poses are retargeted samples of GameplayFootball's 
 
 The stadium runoff uses the CC0 Ground 091 color map from ambientCG. [Ground 091](https://ambientcg.com/view?id=Ground091)
 
-Gnomo answers common game questions in both versions. The Windows game lets players share an idea, report a problem, or describe a favorite moment. Sending a note requires the family code and adds a Grau Academy label in the [private feedback inbox](https://minas-world-rust.vercel.app/review.html).
+Gnomo answers common game questions in both versions. Open **Gnomo** and choose **Send feedback** in the browser to share an idea, report a problem, or describe a favorite moment. Sending a note requires the family code and adds a Grau Academy label in the [private feedback inbox](https://minas-world-rust.vercel.app/review.html).
 
-To build the browser version, use the **Web** export preset with matching Godot export templates. Export `index.html` into an empty directory and serve that directory over HTTP. GitHub Pages publishes the built files from the root of `gh-pages`.
+To build the browser version, use the **Web** export preset with matching Godot export templates. Export `index.html` into an empty directory and serve that directory over HTTP. The **Publish browser game** GitHub Actions workflow exports and deploys the game to Pages when changes land on `main`.
 
 The pitch uses Grass 006 and the uniforms sample Fabric 030 from ambientCG. The dusk sky uses Qwantani Dusk 2 (Pure Sky) by Greg Zaal and Jarod Guest, and the terraces use Concrete Wall 008 from the Ashen Survival asset library. These textures are CC0. [Grass 006](https://ambientcg.com/view?id=Grass006) · [Fabric 030](https://ambientcg.com/view?id=Fabric030) · [Qwantani Dusk 2](https://polyhaven.com/a/qwantani_dusk_2_puresky) · [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008)

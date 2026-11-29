@@ -121,6 +121,11 @@ func _ready() -> void:
 	show_topic(0)
 
 func add_web_tips(column: VBoxContainer) -> void:
+	var feedback_button := Button.new()
+	feedback_button.text = "Send feedback"
+	feedback_button.custom_minimum_size.y = 64
+	feedback_button.pressed.connect(open_web_feedback)
+	column.add_child(feedback_button)
 	status = create_label("Pick a question about training.",22,CREAM)
 	status.custom_minimum_size.y = 100
 	for topic in ["How do I sprint?", "How do I pass?", "How do I shoot?", "What are the drills?"]:
@@ -130,6 +135,9 @@ func add_web_tips(column: VBoxContainer) -> void:
 		tip.pressed.connect(func(): status.text = answer(topic))
 		column.add_child(tip)
 	column.add_child(status)
+
+func open_web_feedback() -> void:
+	JavaScriptBridge.get_interface("window").openGnomoFeedback()
 
 func box_style(color: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

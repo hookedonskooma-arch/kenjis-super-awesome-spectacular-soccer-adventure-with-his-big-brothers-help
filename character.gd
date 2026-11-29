@@ -253,8 +253,8 @@ func apply_locomotion(speed: float, sprint: float, delta: float) -> void:
 	var jog: Dictionary = locomotion.Jog_Fwd_Loop
 	var run: Dictionary = locomotion.Sprint_Loop
 	var jogging := smoothstep(2.15,4.65,speed)
-	var cadence := lerpf(lerpf(float(walk.duration),float(jog.duration),jogging),float(run.duration),sprint)
-	gait_phase = fposmod(gait_phase+delta*clampf(speed/lerpf(2.0,5.0,jogging),0,1.0)/cadence,1.0)
+	var stride_length := lerpf(lerpf(1.45,2.55,jogging),3.65,sprint)
+	gait_phase = fposmod(gait_phase+delta*speed/stride_length,1.0)
 	idle_phase = fposmod(idle_phase+delta/float(idle.duration),1.0)
 	var moving := smoothstep(.18,1.6,speed)
 	var idle_frames: Array = idle.frames
@@ -262,6 +262,9 @@ func apply_locomotion(speed: float, sprint: float, delta: float) -> void:
 	var jog_frames: Array = jog.frames
 	var run_frames: Array = run.frames
 	var joints := [1,3,4,5,6,7,9,10,11,12,13]
+	var rise := (.5-.5*cos(gait_phase*TAU*2.0))*moving*.035
+	skeleton.set_bone_pose_position(0,rest[0]+Vector3.UP*rise)
+	skeleton.set_bone_pose_rotation(2,Quaternion(Vector3.RIGHT,-.045*moving-.07*sprint))
 	for index in range(joints.size()):
 		var bone: int = joints[index]
 		var walk_direction := frame_direction(walk_frames,index,fposmod(gait_phase+.0875,1.0)*walk_frames.size())
@@ -269,30 +272,32 @@ func apply_locomotion(speed: float, sprint: float, delta: float) -> void:
 		var sprint_direction := frame_direction(run_frames,index,fposmod(gait_phase+.0125,1.0)*run_frames.size())
 		var direction := walk_direction.lerp(jog_direction,jogging).lerp(sprint_direction,sprint).normalized()
 		var rest_direction := rest[bone+1]-rest[bone]
-		var weight := moving
+		skeleton.set_bone_pose_rotation(bone,Quaternion.IDENTITY)
 		if bone in [5,11]:
 			rest_direction = Vector3(0,-.088,.225)
-		elif bone in [6,7,12,13]:
+		if bone in [6,7,12,13]:
 			var side := -1.0 if bone < 9 else 1.0
 			var is_upper := bone in [6,12]
-			var relaxed := Vector3(side*.10,-1,-.075) if is_upper else Vector3(side*.045,-1,.155)
+			var relaxed := Vector3(side*.055,-1,-.075) if is_upper else Vector3(-side*.036,-1,.155)
 			var source_idle := frame_direction(idle_frames,index,idle_phase*idle_frames.size())
-			direction.x *= .36
-			direction = relaxed.lerp(source_idle,.18).lerp(direction,moving).normalized()
-			weight = 1.0
+			direction.x = lerpf(side*.055,direction.x,.28 if is_upper else .40)
+			direction = relaxed.lerp(source_idle,.09).lerp(direction,moving).normalized()
 		elif bone == 1:
 			var breathe := frame_direction(idle_frames,index,idle_phase*idle_frames.size())
-			direction = Vector3.UP.slerp(breathe,.22).lerp(Vector3.UP.slerp(direction,.76),moving).normalized()
-			weight = 1.0
-		aim_joint(bone,rest_direction,direction,weight)
+			var lean := (direction+Vector3.BACK*.12*sprint).normalized()
+			direction = Vector3.UP.slerp(breathe,.18).lerp(lean,moving).normalized()
+		else:
+			direction = rest_direction.normalized().lerp(direction,moving).normalized()
+		aim_joint(bone,rest_direction,direction,1.0)
 	var soles := INF
 	for foot_bone in [5,11]:
 		var pose := skeleton.get_bone_global_pose(foot_bone)
 		var sole_y := minf((pose*Vector3(0,-.087,-.06)).y,(pose*Vector3(0,-.060,.105)).y)
 		soles = minf(soles,sole_y)
 	var pelvis := skeleton.get_bone_pose_position(0)
-	# Walking retains support on the turf, while the faster clips keep their flight phase.
-	var floor_offset := clampf(-soles,lerpf(-.14,0.0,jogging),.17)
+	# Allow brief running flight while keeping the support boot near the turf.
+	var flight := clampf(soles,0,.045+.04*sprint)*jogging
+	var floor_offset := clampf(flight-soles,-.17,.17)
 	pelvis.y += floor_offset*moving
 	skeleton.set_bone_pose_position(0,pelvis)
 
@@ -376,11 +381,8 @@ func finish_kick(point: Vector3,direction: Vector3,foot: int,is_shot: bool) -> v
 	recovery_foot = foot
 	recovery_is_shot = is_shot
 
-func motion(speed: float,delta: float) -> void:
-	if not skeleton:
-		return
+func procedural_stride(speed: float,sprint: float,delta: float) -> void:
 	var amount := minf(speed/5.2,1.0)
-	var sprint := smoothstep(5.1,8.3,speed)
 	animation_time += delta*(5.0+speed*.99+sprint*1.35)
 	var stride := sin(animation_time)
 	skeleton.set_bone_pose_rotation(1,Quaternion(Vector3.RIGHT,.12*amount+.11*sprint))
@@ -395,7 +397,14 @@ func motion(speed: float,delta: float) -> void:
 		skeleton.set_bone_pose_rotation(base+3,Quaternion(Vector3.RIGHT,-swing*(.43*amount+.24*sprint))*Quaternion(Vector3.BACK,arm_drop))
 		skeleton.set_bone_pose_rotation(base+4,Quaternion(Vector3.RIGHT,-.13-.41*amount-.26*sprint))
 	skeleton.set_bone_pose_position(0,rest[0]+Vector3.UP*(absf(stride)*amount*.055+sin(animation_time*.45)*.007))
-	if not locomotion.is_empty():
+
+func motion(speed: float,delta: float) -> void:
+	if not skeleton:
+		return
+	var sprint := smoothstep(5.1,8.3,speed)
+	if locomotion.is_empty():
+		procedural_stride(speed,sprint,delta)
+	else:
 		apply_locomotion(speed,sprint,delta)
 	relax_hands(smoothstep(0,8.3,speed))
 	if recovery_time > 0:

@@ -503,14 +503,16 @@ func message(words: String) -> void:
 	timer = 1.5
 
 func move_actor(actor: Node3D, direction: Vector3, delta: float) -> void:
+	var origin := actor.position
 	actor.position += direction*delta
 	actor.position.x = clampf(actor.position.x,19,Arena.HALF-.15)
 	actor.position.z = clampf(actor.position.z,-15,15)
+	var travel: Vector3 = actor.position-origin
 	if first_person:
 		actor.rotation.y = view_yaw
-	elif direction.length() > .2:
-		actor.rotation.y = rotate_toward(actor.rotation.y,atan2(direction.x,direction.z),delta*13)
-	actor.motion(direction.length(),delta)
+	elif travel.length() > .2*delta:
+		actor.rotation.y = rotate_toward(actor.rotation.y,atan2(travel.x,travel.z),delta*16)
+	actor.motion(travel.length()/maxf(delta,.0001),delta)
 
 func movement_direction(side: float, ahead: float) -> Vector3:
 	if is_zero_approx(side) and is_zero_approx(ahead):
@@ -556,7 +558,8 @@ func _physics_process(delta: float) -> void:
 		touch_controls.shot_requested = false
 	var movement := movement_direction(stick.x,-stick.y)
 	var run_speed := 8.3 if sprint else (2.05 if Input.is_physical_key_pressed(KEY_CTRL) else 5.1)
-	velocity = velocity.move_toward(movement*run_speed,27*delta)
+	var acceleration := 34.0 if movement.dot(velocity) <= 0.0 else 27.0
+	velocity = velocity.move_toward(movement*run_speed,acceleration*delta)
 	move_actor(kenji,velocity if kicker != kenji else Vector3.ZERO,delta)
 	follow_running_direction(movement,delta)
 	coach.motion(0,delta)
