@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=auto">
+  <meta name="theme-color" content="#18172b">
+  <link rel="icon" href="data:,">
+  <title>Grau Academy | First Touch</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; overflow: hidden; background: #18172b; }
+    body { color: #fff1d7; font: 16px system-ui, sans-serif; overscroll-behavior: none; }
+    canvas { display: block; outline: none; touch-action: none; }
+    .overlay {
+      position: fixed; inset: 0; display: grid; place-content: center; gap: 14px;
+      text-align: center; padding: 24px; background: #18172b;
+    }
+    [hidden], #rotate { display: none; }
+    h1, p { margin: 0; }
+    h1 { font-size: clamp(1.5rem, 5vw, 2.75rem); }
+    p { max-width: 35rem; }
+    progress { width: min(12rem, 70vw); margin: 0 auto; accent-color: #ffc960; }
+    #rotate { z-index: 1; }
+    #rotate h1 { color: #ffc960; }
+    @media (orientation: portrait) {
+      .touch #rotate { display: grid; }
+      .touch #canvas { visibility: hidden; }
+    }
+  </style>
+  
+</head>
+<body>
+  <canvas id="canvas" aria-label="Grau Academy soccer tutorial"></canvas>
+  <section id="loading" class="overlay" aria-live="polite">
+    <h1>Grau Academy</h1>
+    <p id="loading-message">Loading First Touch…</p>
+    <progress id="download" aria-label="Game download progress"></progress>
+    <noscript>Enable JavaScript to play.</noscript>
+  </section>
+  <section id="rotate" class="overlay">
+    <h1>Turn your device sideways</h1>
+    <p>Play First Touch in landscape.</p>
+  </section>
+  <script src="index.js"></script>
+  <script>
+    const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":41173184,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const loading = document.getElementById('loading');
+    const progress = document.getElementById('download');
+    const message = document.getElementById('loading-message');
+    document.documentElement.classList.toggle('touch', navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches);
+
+    function showError(error) {
+      console.error(error);
+      progress.hidden = true;
+      message.textContent = 'The game couldn’t start. Try reloading in an up-to-date browser with WebGL 2.';
+    }
+
+    const missing = Engine.getMissingFeatures({ threads: false });
+    if (missing.length) {
+      showError(missing.join(', '));
+    } else {
+      const engine = new Engine(config);
+      engine.startGame({ onProgress(current, total) {
+        if (total > 0) {
+          progress.max = total;
+          progress.value = current;
+        }
+      } }).then(() => { loading.hidden = true; }, showError);
+    }
+  </script>
+</body>
+</html>
+
