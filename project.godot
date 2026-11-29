@@ -1,0 +1,14 @@
+config_version=5
+[application]
+config/name="Grau Academy | First Touch"
+run/main_scene="res://academy.tscn"
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+[physics]
+common/physics_interpolation=true
+[rendering]
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.16,0.13,0.28,1)

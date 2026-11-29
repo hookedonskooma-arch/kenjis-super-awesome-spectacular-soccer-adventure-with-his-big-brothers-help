@@ -1,0 +1,6 @@
+.godot/
+engine/
+.env
+.env.*
+*.zip
+*.exe
