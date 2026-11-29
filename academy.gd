@@ -4,6 +4,7 @@ const Arena = preload("res://arena.gd")
 const Character = preload("res://character.gd")
 const Textures = preload("res://textures.gd")
 const GnomoFeedback = preload("res://gnomo_feedback.gd")
+const TouchControls = preload("res://touch_controls.gd")
 const GOLD := Color("#ffc960")
 const CREAM := Color("#fff1d7")
 const INK := Color("#18172b")
@@ -21,6 +22,12 @@ const INSTRUCTIONS := [
 	"Take my return, then press Space to shoot at the goal downfield.",
 	"That's it, Kenji. You moved, received, passed, and finished. Good work."]
 const CONTROLS := "WASD / ARROWS  MOVE    CTRL  WALK    SHIFT  SPRINT    Q  PASS    SPACE  SHOOT    MOUSE  LOOK    V  VIEW    F11  FULL SCREEN    ESC  CURSOR    R  RESTART"
+const TOUCH_INSTRUCTIONS := [
+	"Run through the three gold gates. Hold Sprint to go faster.",
+	"Get inside the gold circle. I'll send the ball into your feet.",
+	"Tap Pass to send the ball back to me through the gate.",
+	"Take my return, then tap Shoot to aim at the goal downfield.",
+	"That's it, Kenji. You moved, received, passed, and finished. Good work."]
 
 var kenji: Node3D
 var coach: Node3D
@@ -75,12 +82,17 @@ var menu: PanelContainer
 var menu_title: Label
 var menu_button: Button
 var gnomo: Control
+var touch_enabled := false
+var touch_controls: TouchControls
 
 
 func _ready() -> void:
+	touch_enabled = DisplayServer.is_touchscreen_available()
+	if OS.has_feature("web"):
+		touch_enabled = bool(JavaScriptBridge.eval("navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches"))
 	var field := Arena.new()
 	add_child(field)
-	field.build()
+	field.build(touch_enabled)
 	kenji = Character.new()
 	add_child(kenji)
 	kenji.setup("assets/Kenji-Grau-10.glb",1.63,true)
@@ -218,10 +230,17 @@ func build_ui() -> void:
 	row.add_child(portrait)
 	var sidebar := VBoxContainer.new()
 	row.add_child(sidebar)
+	sidebar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sidebar.add_child(label("CHRIS GRAU  /  COACH",15,GOLD))
-	instruction = label("",22,CREAM)
+	instruction = label("",27 if touch_enabled else 22,CREAM)
+	if touch_enabled:
+		instruction.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sidebar.add_child(instruction)
-	sidebar.add_child(label(CONTROLS,13,Color("#cec2d9")))
+	if not touch_enabled:
+		sidebar.add_child(label(CONTROLS,13,Color("#cec2d9")))
+	else:
+		touch_controls = TouchControls.new()
+		ui.add_child(touch_controls)
 	menu = PanelContainer.new()
 	ui.add_child(menu)
 	menu.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -239,7 +258,9 @@ func build_ui() -> void:
 	stack.add_child(label("Coach Chris takes Kenji through his first session.",20,CREAM))
 	menu_button = Button.new()
 	menu_button.text = "START TRAINING"
-	menu_button.custom_minimum_size.y = 48
+	menu_button.custom_minimum_size.y = 90 if touch_enabled else 48
+	if touch_enabled:
+		menu_button.add_theme_font_size_override("font_size",25)
 	menu_button.pressed.connect(func(): reset(true))
 	stack.add_child(menu_button)
 	var credit := HBoxContainer.new()
@@ -258,10 +279,13 @@ func build_ui() -> void:
 		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		credit.add_child(logo)
 	gnomo = GnomoFeedback.new()
+	gnomo.touch_layout = touch_enabled
 	ui.add_child(gnomo)
 
 func reset(play: bool) -> void:
 	playing = play
+	if touch_controls:
+		touch_controls.clear_touches()
 	phase = 0
 	gate_index = 0
 	timer = 0
@@ -300,7 +324,7 @@ func next_lesson(number: int) -> void:
 	phase = number
 	headline.text = LESSONS[phase]
 	progress.text = "GRAU ACADEMY   /   %02d–04" % mini(phase+1,4)
-	instruction.text = INSTRUCTIONS[phase]
+	instruction.text = TOUCH_INSTRUCTIONS[phase] if touch_enabled else INSTRUCTIONS[phase]
 	if phase == 4:
 		playing = false
 		set_mouse_capture(false)
@@ -310,11 +334,13 @@ func next_lesson(number: int) -> void:
 		menu.show()
 
 func set_mouse_capture(captured: bool) -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured and not touch_enabled else Input.MOUSE_MODE_VISIBLE
 
 func update_render_scale() -> void:
 	var pixels := get_window().size
 	var scale_factor := minf(2560.0/maxi(1,pixels.x),1440.0/maxi(1,pixels.y))
+	if touch_enabled:
+		scale_factor = minf(1440.0/maxi(1,pixels.x),720.0/maxi(1,pixels.y))
 	get_viewport().scaling_3d_scale = clampf(scale_factor,.5,1.0)
 
 func _input(event: InputEvent) -> void:
@@ -360,6 +386,8 @@ func set_camera_view(use_first_person: bool) -> void:
 	first_person = use_first_person
 	camera.set_cull_mask_value(2,not (playing and first_person))
 	camera_status.text = "FIRST PERSON   /   V TO SWITCH" if first_person else "THIRD PERSON   /   V TO SWITCH"
+	if touch_enabled:
+		camera_status.text = "FIRST PERSON" if first_person else "THIRD PERSON"
 	camera_anchor = kenji.position
 	camera_yaw = view_yaw
 	camera_pitch = look_offset+(-.47 if playing and first_person else -.29)
@@ -369,7 +397,9 @@ func set_camera_view(use_first_person: bool) -> void:
 
 func _process(delta: float) -> void:
 	var window := get_window()
-	if window.mode == Window.MODE_MAXIMIZED:
+	if touch_controls:
+		touch_controls.visible = playing and not gnomo.is_open()
+	if not OS.has_feature("web") and window.mode == Window.MODE_MAXIMIZED:
 		window.mode = Window.MODE_EXCLUSIVE_FULLSCREEN
 	elif window.mode == Window.MODE_WINDOWED:
 		windowed_size = window.size
@@ -482,8 +512,8 @@ func move_actor(actor: Node3D, direction: Vector3, delta: float) -> void:
 		actor.rotation.y = rotate_toward(actor.rotation.y,atan2(direction.x,direction.z),delta*13)
 	actor.motion(direction.length(),delta)
 
-func movement_direction(side: int, ahead: int) -> Vector3:
-	if side == 0 and ahead == 0:
+func movement_direction(side: float, ahead: float) -> Vector3:
+	if is_zero_approx(side) and is_zero_approx(ahead):
 		movement_active = false
 		return Vector3.ZERO
 	# Hold the starting heading for a continuous input so that camera follow
@@ -492,7 +522,7 @@ func movement_direction(side: int, ahead: int) -> Vector3:
 		movement_yaw = camera_yaw if not first_person else view_yaw
 		movement_active = true
 	var forward := view_forward() if first_person else Vector3(sin(movement_yaw),0,cos(movement_yaw))
-	return (forward*ahead+forward.cross(Vector3.UP)*side).normalized()
+	return (forward*ahead+forward.cross(Vector3.UP)*side).limit_length()
 
 func follow_running_direction(movement: Vector3,delta: float) -> void:
 	manual_look_time = maxf(0,manual_look_time-delta)
@@ -514,8 +544,18 @@ func _physics_process(delta: float) -> void:
 		set_camera_view(not first_person)
 	var x := int(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - int(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
 	var z := int(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)) - int(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))
-	var movement := movement_direction(x,z)
-	var run_speed := 8.3 if Input.is_physical_key_pressed(KEY_SHIFT) else (2.05 if Input.is_physical_key_pressed(KEY_CTRL) else 5.1)
+	var stick := Vector2(x,-z)
+	var sprint := Input.is_physical_key_pressed(KEY_SHIFT)
+	if touch_controls:
+		if not touch_controls.movement.is_zero_approx():
+			stick = touch_controls.movement
+		sprint = sprint or touch_controls.sprinting
+		thread = thread or touch_controls.pass_requested
+		shoot = shoot or touch_controls.shot_requested
+		touch_controls.pass_requested = false
+		touch_controls.shot_requested = false
+	var movement := movement_direction(stick.x,-stick.y)
+	var run_speed := 8.3 if sprint else (2.05 if Input.is_physical_key_pressed(KEY_CTRL) else 5.1)
 	velocity = velocity.move_toward(movement*run_speed,27*delta)
 	move_actor(kenji,velocity if kicker != kenji else Vector3.ZERO,delta)
 	follow_running_direction(movement,delta)

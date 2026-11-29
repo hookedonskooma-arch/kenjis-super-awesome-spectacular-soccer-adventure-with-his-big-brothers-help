@@ -46,7 +46,7 @@ func arc(center: Vector3, radius: float, from: float, to: float) -> void:
 		var b := lerpf(from,to,(i+1)/48.0)
 		ground_line(center + Vector3(cos(a),0,sin(a))*radius,center + Vector3(cos(b),0,sin(b))*radius)
 
-func build() -> void:
+func build(touch_mode := false) -> void:
 	var world := WorldEnvironment.new()
 	world.environment = Environment.new()
 	world.environment.background_mode = Environment.BG_COLOR
@@ -70,7 +70,9 @@ func build() -> void:
 	sun.light_color = Color("#ffe6cd")
 	sun.light_energy = .84
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 100
+	sun.directional_shadow_max_distance = 45 if touch_mode else 100
+	if touch_mode:
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(sun)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-35,117,0)

@@ -13,6 +13,7 @@ const GOLD := Color("#ffc960")
 const CREAM := Color("#fff1d7")
 
 var inbox_url := ROUTE
+var touch_layout := false
 var panel: PanelContainer
 var launcher: Button
 var options: OptionButton
@@ -32,7 +33,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var portrait := Textures.load_asset("Gnomo.png")
 	launcher = Button.new()
-	launcher.text = "Gnomo  ·  F8"
+	launcher.text = "Gnomo" if touch_layout else "Gnomo  ·  F8"
 	launcher.icon = portrait
 	launcher.add_theme_constant_override("icon_max_width",31)
 	launcher.tooltip_text = "Chat with Gnomo"
@@ -43,6 +44,12 @@ func _ready() -> void:
 	launcher.offset_right = -24
 	launcher.offset_top = -160
 	launcher.offset_bottom = -117
+	if touch_layout:
+		launcher.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		launcher.offset_left = -162
+		launcher.offset_right = -24
+		launcher.offset_top = 112
+		launcher.offset_bottom = 178
 	launcher.pressed.connect(toggle)
 	panel = PanelContainer.new()
 	add_child(panel)
@@ -74,6 +81,9 @@ func _ready() -> void:
 	close.text = "Close"
 	title_row.add_child(close)
 	close.pressed.connect(toggle)
+	if OS.has_feature("web"):
+		add_web_tips(column)
+		return
 	options = OptionButton.new()
 	for topic in ["Share an idea","Report a problem","A favorite moment","Ask about the game"]:
 		options.add_item(topic)
@@ -110,6 +120,17 @@ func _ready() -> void:
 	request.request_completed.connect(on_response)
 	show_topic(0)
 
+func add_web_tips(column: VBoxContainer) -> void:
+	status = create_label("Pick a question about training.",22,CREAM)
+	status.custom_minimum_size.y = 100
+	for topic in ["How do I sprint?", "How do I pass?", "How do I shoot?", "What are the drills?"]:
+		var tip := Button.new()
+		tip.text = topic
+		tip.custom_minimum_size.y = 59
+		tip.pressed.connect(func(): status.text = answer(topic))
+		column.add_child(tip)
+	column.add_child(status)
+
 func box_style(color: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
@@ -137,15 +158,17 @@ func toggle() -> void:
 	if is_open():
 		panel.hide()
 		launcher.show()
-		note.release_focus()
-		family_code.release_focus()
+		if note:
+			note.release_focus()
+			family_code.release_focus()
 		Input.mouse_mode = prior_mouse_mode
 	else:
 		prior_mouse_mode = Input.mouse_mode
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		launcher.hide()
 		panel.show()
-		note.grab_focus()
+		if note and not touch_layout:
+			note.grab_focus()
 
 func show_topic(index: int) -> void:
 	var question := index == 3
@@ -174,12 +197,18 @@ func answer(question: String) -> String:
 	if "camera" in q or "view" in q or "mouse" in q:
 		return "Press V to switch views. The third-person camera turns with Kenji. Press Esc to free the mouse."
 	if "sprint" in q or "walk" in q or "run" in q or "move" in q:
+		if touch_layout:
+			return "Drag the stick to move. Hold Sprint with your other thumb to run faster."
 		return "Use WASD or the arrow keys. Hold Ctrl to walk or Shift to sprint."
 	if "kick" in q or "shoot" in q or "goal" in q:
+		if touch_layout:
+			return "After Coach Chris returns the pass in Finish, tap Shoot."
 		return "After Coach Chris returns the pass in Finish, press Space to shoot toward the goal downfield."
 	if "pass" in q:
+		if touch_layout:
+			return "Once you receive the ball, tap Pass during Thread Pass to send it back."
 		return "Once you receive the ball, press Q during Thread Pass to send it back through the gate."
-	if "gate" in q or "tutorial" in q or "receive" in q or "touch" in q or "dribble" in q:
+	if "gate" in q or "tutorial" in q or "receive" in q or "touch" in q or "dribble" in q or "drills" in q:
 		return "Run through the three gold gates, wait in the receive circle, pass back to Coach Chris, then shoot."
 	if "restart" in q or "reset" in q:
 		return "Press R to restart the tutorial."
