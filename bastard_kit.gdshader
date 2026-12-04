@@ -4,6 +4,9 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D original_kit : source_color, filter_linear_mipmap;
 uniform sampler2D cloth_height : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool coach_gloves = false;
+uniform vec4 kit_primary : source_color = vec4(0.26, 0.012, 0.034, 1.0);
+uniform vec4 kit_secondary : source_color = vec4(0.69, 0.37, 0.063, 1.0);
+uniform bool kit_customized = false;
 varying vec3 rest_position;
 
 void vertex() {
@@ -17,8 +20,8 @@ void fragment() {
 	float z = (rest_position.z - 0.5) * 2.0;
 	float luma = dot(base, vec3(0.2126, 0.7152, 0.0722));
 	float neutral = 1.0 - smoothstep(0.14, 0.27, base.r - base.b);
-	vec3 gold = vec3(0.69, 0.37, 0.063);
-	vec3 burgundy = vec3(0.26, 0.012, 0.034);
+	vec3 gold = kit_secondary.rgb;
+	vec3 burgundy = kit_primary.rgb;
 	vec3 ink = vec3(0.022, 0.014, 0.032);
 	vec3 result = base * 0.78;
 	float shirt = step(0.495, y) * step(y, 0.790) * step(abs(x), 0.166);
@@ -50,6 +53,10 @@ void fragment() {
 			step(0.40, y) * step(y, 0.595);
 		vec3 fabric = mix(vec3(0.013, 0.014, 0.019), vec3(0.037, 0.039, 0.046), luma);
 		result = mix(base * 0.78, fabric, glove);
+		if (kit_customized) {
+			result = mix(result, burgundy * (0.52 + 0.52 * luma), panel);
+			result = mix(result, gold, letters);
+		}
 	}
 	float shorts = step(.318,y)*step(y,.514)*step(abs(x),.163);
 	float textile = clamp(shirt+shorts+socks+glove,0.0,1.0);

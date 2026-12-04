@@ -1,6 +1,6 @@
 config_version=5
 [application]
-config/name="Grau Academy | First Touch"
+config/name="Grau Academy | Match Day"
 run/main_scene="res://academy.tscn"
 [display]
 window/size/viewport_width=1280
@@ -13,3 +13,5 @@ common/physics_interpolation=true
 [rendering]
 renderer/rendering_method="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.16,0.13,0.28,1)
+[gui]
+theme/custom_font="res://fonts/DejaVuSans.ttf"

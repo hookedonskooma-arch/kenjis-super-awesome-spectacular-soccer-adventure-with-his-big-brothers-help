@@ -65,7 +65,9 @@ void fragment() {
 		}
 	}
 	float gap = face_score - next_score;
-	float seam = 1.0 - smoothstep(.006,.011,gap);
+	// Match the original near seam while filtering sub-pixel seams downfield.
+	float seam_width = clamp(fwidth(gap) * .5, .0025, .04);
+	float seam = 1.0 - smoothstep(.0085-seam_width,.0085+seam_width,gap);
 	vec3 panel = mix(vec3(.80,.82,.78),vec3(.023,.027,.033),black);
 	float pebble = sin(direction.x*410.0) * sin(direction.y*370.0) * sin(direction.z*393.0);
 	float micro = 1.0-smoothstep(.35,1.15,length(fwidth(direction)*390.0));

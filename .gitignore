@@ -7,3 +7,13 @@ engine/
 /assets/Chris-Grau-09_0.jpg*
 /assets/Kenji-Grau-10_0.jpg*
 /public/
+
+# Licensed owned assets (Motifect motions, Depths Below / Ashen VFX textures): PRIVATE.
+# Only the raw licensed files are ignored. The public repo tracks the texture-free
+# public-source fallback of soccer_powerups.gd and soccer_powerups/burst.gdshader
+# (incoming/kenji_codex_public_fallback/). The private textured originals stay local
+# and ship only embedded in the private compiled export.
+/assets/Motifect-PowerPoses.json
+/assets/**/*.fbx
+*.fbx
+/soccer_powerups/assets/*.png
