@@ -14,6 +14,7 @@ var digits := [[],[]]
 var idle_phase := 0.0
 var locomotion: Dictionary = {}
 var strike_poses: Dictionary = {}
+var power_poses: Dictionary = {}
 var gait_phase := 0.0
 var toe_offsets: Array[Vector3] = [Vector3(0,-.045,.095),Vector3(0,-.045,.095)]
 var recovery_time := 0.0
@@ -36,13 +37,53 @@ func setup(asset: String, height: float, bastard_kit := false, black_gloves := f
 		build_rig(asset,height,bastard_kit,black_gloves)
 	if skeleton == null:
 		return
+	# Cached rigs can lose their relative skeleton path when packed. Restore
+	# the skin binding so animated bones deform the mesh instead of sliding
+	# an unposed character around the pitch.
+	for visual: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		if visual.skin != null:
+			visual.skeleton = visual.get_path_to(skeleton)
 	var strike_data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/GameplayFootball-Strikes.json"))
 	if strike_data is Dictionary:
 		strike_poses = strike_data
 	var clip_data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/Quaternius-Locomotion.json"))
 	if clip_data is Dictionary:
 		locomotion = clip_data
+	# Owned motion is bundled in licensed builds; source-only checkouts may omit it.
+	if FileAccess.file_exists("res://assets/Motifect-PowerPoses.json"):
+		var power_data: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/Motifect-PowerPoses.json"))
+		if power_data is Dictionary and power_data.get("clips") is Dictionary:
+			power_poses = power_data.clips
 	motion(0,0)
+
+# Locker-room colors are isolated per actor; shared rig mesh resources stay intact.
+# Accepted choices: kit_primary and kit_secondary as Color or HTML hex strings.
+func set_appearance(choices: Dictionary) -> void:
+	if skeleton == null:
+		return
+	var palette := {}
+	for key in ["kit_primary", "kit_secondary"]:
+		var value: Variant = choices.get(key)
+		if value is Color:
+			palette[key] = Color(value.r, value.g, value.b, 1.0)
+		elif value is String and Color.html_is_valid(value):
+			var color := Color.html(value)
+			color.a = 1.0
+			palette[key] = color
+	if palette.is_empty():
+		return
+	for visual: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		for surface in range(visual.mesh.get_surface_count()):
+			var material := visual.get_surface_override_material(surface) as ShaderMaterial
+			if material == null:
+				var original := visual.mesh.surface_get_material(surface) as ShaderMaterial
+				if original == null or original.shader != preload("res://bastard_kit.gdshader"):
+					continue
+				material = original.duplicate() as ShaderMaterial
+				visual.set_surface_override_material(surface, material)
+			for key in palette:
+				material.set_shader_parameter(key, palette[key])
+			material.set_shader_parameter("kit_customized", true)
 
 func build_rig(asset: String,height: float,bastard_kit: bool,black_gloves: bool) -> void:
 	var path := ProjectSettings.globalize_path("res://"+asset)
@@ -414,3 +455,25 @@ func motion(speed: float,delta: float) -> void:
 		var weight := 1.0-smoothstep(0,1,progress)
 		strike_pose(recovery_is_shot,recovery_foot,lerpf(.47,1.0,progress),weight)
 		reach_ball(follow,recovery_direction,recovery_foot,weight)
+
+# Apply after motion() each frame while an ability charges. Progress is 0..1.
+# Only torso/arms are layered; locomotion and ball-contact IK remain authoritative.
+# GK/DEF/MID/FWD aliases match academy lineup positions. This never releases a ball.
+func power_pose(role: String, progress: float, weight: float = 1.0) -> void:
+	var key := role.to_lower()
+	key = {"fwd": "striker", "mid": "midfielder", "def": "defender", "gk": "goalkeeper",
+		"fwd_power_shot": "striker", "mid_vision_pass": "midfielder",
+		"def_tackle_boost": "defender", "gk_wall": "goalkeeper"}.get(key, key)
+	if skeleton == null or not power_poses.has(key):
+		return
+	var phase := clampf(progress, 0.0, 1.0)
+	var blend := clampf(weight, 0.0, 1.0) * smoothstep(0.0, 0.12, phase) * (1.0 - smoothstep(0.84, 1.0, phase))
+	if blend <= 0.0:
+		return
+	var frames: Array = power_poses[key].frames
+	var joints := [1, 6, 7, 12, 13]
+	for index in range(joints.size()):
+		var bone: int = joints[index]
+		var direction := frame_direction(frames, index, phase * (frames.size() - 1))
+		aim_joint(bone, rest[bone + 1] - rest[bone], direction, blend)
+	relax_hands(0.65 * blend)

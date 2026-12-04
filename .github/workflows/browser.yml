@@ -1,30 +1,51 @@
-name: Publish browser game
+name: Publish tested browser artifact
 
+# Replaces browser.yml: main pushes never publish a source fallback over the tested game.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release containing kenji-web.zip
+        required: true
+        type: string
+      artifact_sha256:
+        description: SHA256 of the exact tested kenji-web.zip
+        required: true
+        type: string
 
 concurrency:
   group: github-pages
-  cancel-in-progress: true
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
-  build:
+  artifact:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@v4
-      - name: Export Godot Web build
-        run: node scripts/build-web-ci.mjs
+      - name: Download exact compiled release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          EXPECTED_SHA256: ${{ inputs.artifact_sha256 }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          assert re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,99}', os.environ['RELEASE_TAG']), 'Invalid release tag'
+          assert re.fullmatch(r'[0-9a-fA-F]{64}', os.environ['EXPECTED_SHA256']), 'Invalid SHA256'
+          PY
+          gh release download "$RELEASE_TAG" --repo "$GH_REPO" --pattern kenji-web.zip --dir prebuilt
+          python3 scripts/validate-prebuilt-web.py prebuilt/kenji-web.zip "$EXPECTED_SHA256" public
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
 
   deploy:
     runs-on: ubuntu-latest
-    needs: build
+    needs: artifact
     permissions:
       pages: write
       id-token: write
@@ -32,6 +53,6 @@ jobs:
       name: github-pages
       url: ${{ steps.publish.outputs.page_url }}
     steps:
-      - name: Publish to GitHub Pages
+      - name: Publish exact prebuilt game
         id: publish
         uses: actions/deploy-pages@v4

@@ -11,11 +11,15 @@ var sprinting: bool:
 	get: return sprint_touch >= 0
 var pass_requested := false
 var shot_requested := false
+var power_requested := false
+var power_visible := false
+var power_ready := 1.0 # 0..1 cooldown fill, drawn on the POWER button
 
 var stick_touch := -1
 var sprint_touch := -1
 var pass_touch := -1
 var shot_touch := -1
+var power_touch := -1
 var stick_offset := Vector2.ZERO
 
 func _ready() -> void:
@@ -33,10 +37,12 @@ func clear_touches() -> void:
 	sprint_touch = -1
 	pass_touch = -1
 	shot_touch = -1
+	power_touch = -1
 	stick_offset = Vector2.ZERO
 	movement = Vector2.ZERO
 	pass_requested = false
 	shot_requested = false
+	power_requested = false
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:
@@ -55,6 +61,9 @@ func _input(event: InputEvent) -> void:
 			elif shot_touch < 0 and event.position.distance_to(shot_center()) <= ACTION_RADIUS:
 				shot_touch = event.index
 				shot_requested = true
+			elif power_visible and power_touch < 0 and event.position.distance_to(power_center()) <= ACTION_RADIUS:
+				power_touch = event.index
+				power_requested = true
 			else:
 				return
 		elif event.index == stick_touch:
@@ -67,6 +76,8 @@ func _input(event: InputEvent) -> void:
 			pass_touch = -1
 		elif event.index == shot_touch:
 			shot_touch = -1
+		elif event.index == power_touch:
+			power_touch = -1
 		else:
 			return
 	elif event is InputEventScreenDrag and event.index == stick_touch:
@@ -93,6 +104,9 @@ func pass_center() -> Vector2:
 func shot_center() -> Vector2:
 	return Vector2(size.x - 81, size.y - 168)
 
+func power_center() -> Vector2:
+	return Vector2(size.x - 330, size.y - 290)
+
 func _draw() -> void:
 	var center := stick_center()
 	draw_circle(center, STICK_RADIUS, INK, true, -1, true)
@@ -101,6 +115,8 @@ func _draw() -> void:
 	draw_action(sprint_center(), "SPRINT", sprint_touch >= 0)
 	draw_action(pass_center(), "PASS", pass_touch >= 0)
 	draw_action(shot_center(), "SHOOT", shot_touch >= 0)
+	if power_visible:
+		draw_action(power_center(), "POWER" if power_ready >= 1.0 else "%d%%" % int(power_ready*100), power_touch >= 0)
 
 func draw_action(center: Vector2, caption: String, held: bool) -> void:
 	draw_circle(center, ACTION_RADIUS, GOLD if held else INK, true, -1, true)
